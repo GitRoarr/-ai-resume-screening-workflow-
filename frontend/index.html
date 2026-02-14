@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Apply Now — AI-Powered Hiring</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+
+    /* Gradient backgrounds */
+    .bg-hero {
+      background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+    }
+    .bg-card-glass {
+      background: rgba(255, 255, 255, 0.04);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    /* Upload drag zone */
+    .upload-zone {
+      background: linear-gradient(135deg, rgba(99,102,241,0.1) 0%, rgba(139,92,246,0.1) 100%);
+      border: 2px dashed rgba(99,102,241,0.4);
+      transition: all 0.3s ease;
+    }
+    .upload-zone:hover, .upload-zone.drag-over {
+      background: linear-gradient(135deg, rgba(99,102,241,0.2) 0%, rgba(139,92,246,0.2) 100%);
+      border-color: rgba(99,102,241,0.8);
+      transform: scale(1.01);
+    }
+
+    /* Input fields */
+    .form-input {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: white;
+      transition: all 0.2s;
+    }
+    .form-input:focus {
+      background: rgba(99,102,241,0.12);
+      border-color: #6366f1;
+      box-shadow: 0 0 0 3px rgba(99,102,241,0.2);
+      outline: none;
+    }
+    .form-input::placeholder { color: rgba(255,255,255,0.3); }
+
+    /* Select */
+    .form-select option { background: #1e1b4b; color: white; }
+
+    /* Progress bar */
+    .progress-bar {
+      background: linear-gradient(90deg, #6366f1, #8b5cf6, #a78bfa);
+      background-size: 200% auto;
+      animation: shimmer 1.5s linear infinite;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% center; }
+      100% { background-position: -200% center; }
+    }
+
+    /* Submit button */
+    .btn-submit {
+      background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+      transition: all 0.3s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .btn-submit::before {
+      content: '';
+      position: absolute;
+      top: 0; left: -100%;
+      width: 100%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+      transition: left 0.5s;
+    }
+    .btn-submit:hover::before { left: 100%; }
+    .btn-submit:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(99,102,241,0.5); }
+    .btn-submit:active { transform: translateY(0); }
+
+    /* Floating particles */
+    .particle {
+      position: absolute;
+      border-radius: 50%;
+      animation: float linear infinite;
+      opacity: 0.15;
+    }
+    @keyframes float {
+      0% { transform: translateY(100vh) rotate(0deg); opacity: 0; }
+      10% { opacity: 0.15; }
+      90% { opacity: 0.15; }
+      100% { transform: translateY(-100px) rotate(720deg); opacity: 0; }
+    }
+
+    /* Score badge animation */
+    @keyframes scoreReveal {
+      0% { transform: scale(0) rotate(-180deg); opacity: 0; }
+      60% { transform: scale(1.2) rotate(10deg); }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    .score-badge { animation: scoreReveal 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+
+    /* Step indicator */
+    .step-active { color: #a5b4fc; }
+    .step-done { color: #22c55e; }
+    .step-inactive { color: rgba(255,255,255,0.3); }
+
+    /* Tag pills */
+    .tag-pill {
+      background: rgba(99,102,241,0.2);
+      border: 1px solid rgba(99,102,241,0.3);
+      color: #a5b4fc;
+    }
+
+    /* Glow effects */
+    .glow-indigo { box-shadow: 0 0 40px rgba(99,102,241,0.3); }
+
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); }
+    ::-webkit-scrollbar-thumb { background: rgba(99,102,241,0.5); border-radius: 3px; }
+
+    /* Success checkmark animation */
+    @keyframes drawCheck {
+      from { stroke-dashoffset: 100; }
+      to { stroke-dashoffset: 0; }
+    }
+    .check-path {
+      stroke-dasharray: 100;
+      stroke-dashoffset: 100;
+      animation: drawCheck 0.6s ease 0.3s forwards;
+    }
+  </style>
+</head>
+<body class="bg-hero min-h-screen text-white overflow-x-hidden"
+      x-data="resumeApp()"
+      x-init="init()">
+
+  <!-- Floating Particles -->
+  <div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
+    <template x-for="p in particles" :key="p.id">
+      <div class="particle"
+           :style="`left:${p.x}%; width:${p.size}px; height:${p.size}px;
+                    background:${p.color}; animation-duration:${p.duration}s;
+                    animation-delay:${p.delay}s;`">
+      </div>
+    </template>
+  </div>
+
+  <!-- ─────────────── HEADER ─────────────── -->
+  <header class="relative z-10 py-6 px-6">
+    <div class="max-w-6xl mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-lg shadow-lg">
+          🤖
+        </div>
+        <div>
+          <div class="font-bold text-white text-lg leading-none">AI Hiring</div>
+          <div class="text-xs text-indigo-300/70 leading-none">Smart Recruitment System</div>
+        </div>
+      </div>
+      <a href="/dashboard.html"
+         class="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/8 hover:bg-white/12 border border-white/10 text-sm text-white/70 hover:text-white transition-all">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+        </svg>
+        Dashboard
+      </a>
+    </div>
+  </header>
+
+  <!-- ─────────────── HERO ─────────────── -->
+  <section class="relative z-10 text-center py-10 px-6">
+    <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-500/15 border border-indigo-500/25 text-indigo-300 text-sm mb-6">
+      <span class="w-2 h-2 rounded-full bg-indigo-400 animate-pulse"></span>
+      Powered by GPT-4o · Real-time AI Scoring
+    </div>
+    <h1 class="text-5xl md:text-6xl font-extrabold mb-4 leading-tight">
+      Apply for Your
+      <span class="bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
+        Dream Role
+      </span>
+    </h1>
+    <p class="text-lg text-white/60 max-w-xl mx-auto mb-8">
+      Upload your resume and our AI will instantly analyze your profile, match your skills to the role, and get you to the right recruiter fast.
+    </p>
+
+    <!-- Feature Pills -->
+    <div class="flex flex-wrap justify-center gap-3 mb-12">
+      <div class="flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 text-sm text-white/70">
+        ⚡ Instant AI Analysis
+      </div>
+      <div class="flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 text-sm text-white/70">
+        🔒 Secure & Private
+      </div>
+      <div class="flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 text-sm text-white/70">
+        📧 Instant Confirmation
+      </div>
+      <div class="flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 text-sm text-white/70">
+        ⏱ 2 min to apply
+      </div>
+    </div>
+  </section>
+
+  <!-- ─────────────── MAIN FORM AREA ─────────────── -->
+  <main class="relative z-10 max-w-3xl mx-auto px-4 pb-20">
+
+    <!-- Step Indicator -->
+    <div class="flex items-center justify-center gap-0 mb-8" x-show="!submitted">
+      <template x-for="(step, i) in steps" :key="i">
+        <div class="flex items-center">
+          <div class="flex flex-col items-center">
+            <div class="w-9 h-9 rounded-full flex items-center justify-center text-sm font-semibold border-2 transition-all duration-300"
+                 :class="{
+                   'bg-indigo-500 border-indigo-500 text-white': currentStep === i+1,
+                   'bg-green-500 border-green-500 text-white': currentStep > i+1,
+                   'bg-transparent border-white/20 text-white/30': currentStep < i+1
+                 }">
+              <span x-show="currentStep <= i+1" x-text="i+1"></span>
+              <svg x-show="currentStep > i+1" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/>
+              </svg>
+            </div>
+            <span class="text-xs mt-1.5 font-medium transition-all duration-300"
+                  :class="{
+                    'text-indigo-300': currentStep === i+1,
+                    'text-green-400': currentStep > i+1,
+                    'text-white/30': currentStep < i+1
+                  }"
+                  x-text="step"></span>
+          </div>
+          <div x-show="i < steps.length - 1"
+               class="w-16 h-0.5 mb-5 transition-all duration-500"
+               :class="currentStep > i+1 ? 'bg-green-500' : 'bg-white/10'">
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <!-- ══ FORM CARD ══ -->
+    <div class="bg-card-glass rounded-3xl p-8 glow-indigo" x-show="!submitted" x-transition>
+
+      <form @submit.prevent="submitApplication" enctype="multipart/form-data">
+
+        <!-- ── STEP 1: Upload Resume ── -->
+        <div x-show="currentStep === 1" x-transition:enter="transition ease-out duration-300"
+             x-transition:enter-start="opacity-0 translate-y-4" x-transition:enter-end="opacity-100 translate-y-0">
+
+          <h2 class="text-2xl font-bold mb-2">Upload Your Resume</h2>
+          <p class="text-white/50 text-sm mb-6">Supported: PDF, DOCX, DOC, TXT · Max 10 MB</p>
+
+          <!-- Drop Zone -->
+          <div class="upload-zone rounded-2xl p-10 text-center cursor-pointer mb-6"
+               :class="{ 'drag-over': isDragging }"
+               @click="$refs.fileInput.click()"
+               @dragover.prevent="isDragging = true"
+               @dragleave.prevent="isDragging = false"
+               @drop.prevent="handleFileDrop($event)">
+
+            <input type="file" x-ref="fileInput" class="hidden"
+                   accept=".pdf,.doc,.docx,.txt"
+                   @change="handleFileSelect($event)" />
+
+            <div x-show="!uploadedFile">
+              <div class="text-6xl mb-4 opacity-60">📄</div>
+              <p class="text-white font-semibold text-lg mb-1">Drop your resume here</p>
+              <p class="text-white/50 text-sm">or click to browse files</p>
+            </div>
+
+            <div x-show="uploadedFile" x-transition>
+              <div class="text-5xl mb-3">✅</div>
+              <p class="text-green-400 font-semibold text-lg" x-text="uploadedFile?.name"></p>
+              <p class="text-white/40 text-xs mt-1" x-text="formatFileSize(uploadedFile?.size)"></p>
+              <button type="button" @click.stop="removeFile()"
+                      class="mt-3 text-xs text-red-400/70 hover:text-red-400 underline">
+                Remove
+              </button>
+            </div>
+          </div>
+
+          <!-- File format tips -->
+          <div class="grid grid-cols-3 gap-3 mb-6">
+            <div class="bg-white/5 rounded-xl p-3 text-center border border-white/8">
+              <div class="text-2xl mb-1">📑</div>
+              <div class="text-xs text-white/60">PDF</div>
+              <div class="text-xs text-green-400">Recommended</div>
+            </div>
+            <div class="bg-white/5 rounded-xl p-3 text-center border border-white/8">
+              <div class="text-2xl mb-1">📝</div>
+              <div class="text-xs text-white/60">DOCX / DOC</div>
+              <div class="text-xs text-white/40">Supported</div>
+            </div>
+            <div class="bg-white/5 rounded-xl p-3 text-center border border-white/8">
+              <div class="text-2xl mb-1">📃</div>
+              <div class="text-xs text-white/60">Plain Text</div>
+              <div class="text-xs text-white/40">Supported</div>
+            </div>
+          </div>
+
+          <button type="button" @click="nextStep()"
+                  :disabled="!uploadedFile"
+                  class="w-full btn-submit py-4 px-8 rounded-2xl font-bold text-white text-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none">
+            Continue →
+          </button>
+        </div>
+
+        <!-- ── STEP 2: Personal Details ── -->
+        <div x-show="currentStep === 2" x-transition:enter="transition ease-out duration-300"
+             x-transition:enter-start="opacity-0 translate-y-4" x-transition:enter-end="opacity-100 translate-y-0">
+
+          <h2 class="text-2xl font-bold mb-2">Your Details</h2>
+          <p class="text-white/50 text-sm mb-6">We'll use these to personalize your application.</p>
+
+          <div class="space-y-4">
+            <!-- Name -->
+            <div>
+              <label class="block text-sm font-medium text-white/70 mb-1.5">
+                Full Name <span class="text-red-400">*</span>
+              </label>
+              <input type="text" x-model="form.name" required
+                     placeholder="e.g. Jane Smith"
+                     class="form-input w-full rounded-xl px-4 py-3 text-white" />
+            </div>
+
+            <!-- Email -->
+            <div>
+              <label class="block text-sm font-medium text-white/70 mb-1.5">
+                Email Address <span class="text-red-400">*</span>
+              </label>
+              <input type="email" x-model="form.email" required
+                     placeholder="jane@example.com"
+                     class="form-input w-full rounded-xl px-4 py-3 text-white" />
+            </div>
+
+            <!-- Phone + Location -->
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="block text-sm font-medium text-white/70 mb-1.5">Phone</label>
+                <input type="tel" x-model="form.phone"
+                       placeholder="+1 (555) 000-0000"
+                       class="form-input w-full rounded-xl px-4 py-3 text-white" />
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-white/70 mb-1.5">Location</label>
+                <input type="text" x-model="form.location"
+                       placeholder="City, Country"
+                       class="form-input w-full rounded-xl px-4 py-3 text-white" />
+              </div>
+            </div>
+
+            <!-- LinkedIn -->
+            <div>
+              <label class="block text-sm font-medium text-white/70 mb-1.5">
+                LinkedIn URL
+                <span class="text-white/30 font-normal">(optional)</span>
+              </label>
+              <div class="relative">
+                <span class="absolute left-4 top-1/2 -translate-y-1/2 text-white/30 text-sm">🔗</span>
+                <input type="url" x-model="form.linkedin"
+                       placeholder="https://linkedin.com/in/yourprofile"
+                       class="form-input w-full rounded-xl pl-9 pr-4 py-3 text-white" />
+              </div>
+            </div>
+          </div>
+
+          <div class="flex gap-3 mt-6">
+            <button type="button" @click="currentStep = 1"
+                    class="px-6 py-4 rounded-2xl bg-white/8 hover:bg-white/12 border border-white/10 font-medium transition-all">
+              ← Back
+            </button>
+            <button type="button" @click="nextStep()"
+                    :disabled="!form.name || !form.email"
+                    class="flex-1 btn-submit py-4 px-8 rounded-2xl font-bold text-white text-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none">
+              Continue →
+            </button>
+          </div>
+        </div>
+
+        <!-- ── STEP 3: Job Selection + Submit ── -->
+        <div x-show="currentStep === 3" x-transition:enter="transition ease-out duration-300"
+             x-transition:enter-start="opacity-0 translate-y-4" x-transition:enter-end="opacity-100 translate-y-0">
+
+          <h2 class="text-2xl font-bold mb-2">Choose a Position</h2>
+          <p class="text-white/50 text-sm mb-6">Select the role you're applying for.</p>
+
+          <!-- Job Cards -->
+          <div class="space-y-3 mb-6" x-show="jobs.length > 0">
+            <template x-for="job in jobs" :key="job.id">
+              <div @click="selectedJob = job"
+                   class="flex items-center gap-4 p-4 rounded-2xl cursor-pointer transition-all border-2"
+                   :class="selectedJob?.id === job.id
+                     ? 'bg-indigo-500/20 border-indigo-500/60'
+                     : 'bg-white/4 border-white/8 hover:bg-white/8 hover:border-white/15'">
+                <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all"
+                     :class="selectedJob?.id === job.id ? 'border-indigo-400 bg-indigo-400' : 'border-white/30'">
+                  <div x-show="selectedJob?.id === job.id" class="w-2 h-2 rounded-full bg-white"></div>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="font-semibold text-white" x-text="job.title"></div>
+                  <div class="text-sm text-white/50 flex items-center gap-2 mt-0.5">
+                    <span x-text="job.department || 'General'"></span>
+                    <span>·</span>
+                    <span x-text="job.applicant_count + ' applicants'"></span>
+                  </div>
+                </div>
+                <div x-show="selectedJob?.id === job.id"
+                     class="text-indigo-400 text-sm font-medium">Selected ✓</div>
+              </div>
+            </template>
+          </div>
+
+          <!-- Fallback: manual position input -->
+          <div x-show="jobs.length === 0 || !selectedJob" class="mb-4">
+            <label class="block text-sm font-medium text-white/70 mb-1.5">
+              Position Applied For
+            </label>
+            <input type="text" x-model="form.position"
+                   placeholder="e.g. Senior Software Engineer"
+                   class="form-input w-full rounded-xl px-4 py-3 text-white" />
+          </div>
+
+          <!-- Cover Letter -->
+          <div class="mb-6">
+            <label class="block text-sm font-medium text-white/70 mb-1.5">
+              Cover Letter
+              <span class="text-white/30 font-normal">(optional)</span>
+            </label>
+            <textarea x-model="form.coverLetter" rows="4"
+                      placeholder="Tell us why you're the perfect fit for this role..."
+                      class="form-input w-full rounded-xl px-4 py-3 text-white resize-none"></textarea>
+            <div class="text-xs text-white/30 mt-1 text-right"
+                 x-text="(form.coverLetter || '').length + ' / 2000'"></div>
+          </div>
+
+          <!-- Application Summary -->
+          <div class="bg-white/5 rounded-2xl p-5 mb-6 border border-white/8">
+            <div class="text-sm font-semibold text-white/70 mb-3 uppercase tracking-wider">Application Summary</div>
+            <div class="space-y-2 text-sm">
+              <div class="flex justify-between">
+                <span class="text-white/50">Applicant</span>
+                <span class="text-white font-medium" x-text="form.name || '—'"></span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-white/50">Email</span>
+                <span class="text-white" x-text="form.email || '—'"></span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-white/50">Resume</span>
+                <span class="text-green-400" x-text="uploadedFile?.name || '—'"></span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-white/50">Position</span>
+                <span class="text-indigo-300" x-text="selectedJob?.title || form.position || '—'"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Error -->
+          <div x-show="errorMsg" x-transition
+               class="flex items-center gap-3 p-4 rounded-xl bg-red-500/15 border border-red-500/25 text-red-300 text-sm mb-4">
+            <span class="text-lg">⚠️</span>
+            <span x-text="errorMsg"></span>
+          </div>
+
+          <div class="flex gap-3">
+            <button type="button" @click="currentStep = 2"
+                    :disabled="isSubmitting"
+                    class="px-6 py-4 rounded-2xl bg-white/8 hover:bg-white/12 border border-white/10 font-medium transition-all disabled:opacity-40">
+              ← Back
+            </button>
+            <button type="submit"
+                    :disabled="isSubmitting || (!selectedJob && !form.position)"
+                    class="flex-1 btn-submit py-4 px-8 rounded-2xl font-bold text-white text-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none flex items-center justify-center gap-3">
+              <span x-show="!isSubmitting">🚀 Submit Application</span>
+              <span x-show="isSubmitting" class="flex items-center gap-3">
+                <svg class="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
+                </svg>
+                Processing with AI…
+              </span>
+            </button>
+          </div>
+
+          <!-- Processing steps shown during submission -->
+          <div x-show="isSubmitting" x-transition class="mt-6">
+            <div class="h-1.5 bg-white/10 rounded-full overflow-hidden mb-4">
+              <div class="progress-bar h-full rounded-full transition-all duration-500"
+                   :style="`width: ${processingProgress}%`"></div>
+            </div>
+            <div class="space-y-2">
+              <template x-for="(step, i) in processingSteps" :key="i">
+                <div class="flex items-center gap-3 text-sm"
+                     :class="processingStep >= i ? 'text-white' : 'text-white/30'">
+                  <span x-text="processingStep > i ? '✅' : (processingStep === i ? '⏳' : '○')"></span>
+                  <span x-text="step"></span>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+
+      </form>
+    </div>
+
+    <!-- ══ SUCCESS STATE ══ -->
+    <div x-show="submitted" x-transition:enter="transition ease-out duration-500"
+         x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100"
+         class="bg-card-glass rounded-3xl p-10 text-center glow-indigo">
+
+      <!-- Animated checkmark -->
+      <div class="w-24 h-24 rounded-full bg-gradient-to-br from-green-400 to-emerald-600 mx-auto mb-6 flex items-center justify-center shadow-lg shadow-green-500/30">
+        <svg class="w-12 h-12" fill="none" stroke="white" stroke-width="2.5" viewBox="0 0 24 24">
+          <path class="check-path" stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+        </svg>
+      </div>
+
+      <h2 class="text-3xl font-extrabold mb-2 text-white">Application Submitted! 🎉</h2>
+      <p class="text-white/60 mb-8">Our AI has analyzed your resume. Here's a quick snapshot:</p>
+
+      <!-- Score Card -->
+      <div class="inline-flex flex-col items-center bg-gradient-to-br from-indigo-500/20 to-purple-500/20 border border-indigo-500/30 rounded-3xl p-8 mb-8 score-badge">
+        <div class="text-7xl font-black mb-2"
+             :class="{
+               'text-green-400': result?.score >= 75,
+               'text-yellow-400': result?.score >= 50 && result?.score < 75,
+               'text-red-400': result?.score < 50
+             }"
+             x-text="result?.score || '—'"></div>
+        <div class="text-white/60 text-sm uppercase tracking-wider font-medium">AI Match Score</div>
+        <div class="mt-3 px-4 py-1.5 rounded-full text-sm font-semibold"
+             :class="{
+               'bg-green-500/20 text-green-400': ['strong_yes','yes'].includes(result?.recommendation),
+               'bg-yellow-500/20 text-yellow-400': result?.recommendation === 'maybe',
+               'bg-red-500/20 text-red-400': result?.recommendation === 'no'
+             }"
+             x-text="{
+               'strong_yes': '🌟 Strong Match',
+               'yes': '✅ Good Match',
+               'maybe': '🤔 Potential Match',
+               'no': 'Not Shortlisted'
+             }[result?.recommendation] || '—'">
+        </div>
+      </div>
+
+      <!-- Next Steps -->
+      <div class="text-left space-y-3 mb-8">
+        <div class="flex items-center gap-3 p-3 rounded-xl bg-white/5">
+          <span class="text-xl">📧</span>
+          <span class="text-sm text-white/70">Confirmation email sent to <strong class="text-white" x-text="form.email"></strong></span>
+        </div>
+        <div class="flex items-center gap-3 p-3 rounded-xl bg-white/5">
+          <span class="text-xl">👀</span>
+          <span class="text-sm text-white/70">Our team will review your application within <strong class="text-white">5-7 business days</strong></span>
+        </div>
+        <div class="flex items-center gap-3 p-3 rounded-xl bg-white/5">
+          <span class="text-xl">🎯</span>
+          <span class="text-sm text-white/70">Reference ID: <strong class="text-white font-mono text-xs" x-text="result?.id || 'N/A'"></strong></span>
+        </div>
+      </div>
+
+      <button @click="resetForm()"
+              class="btn-submit py-3 px-8 rounded-2xl font-semibold text-white text-sm">
+        Submit Another Application
+      </button>
+    </div>
+
+  </main>
+
+  <!-- ─────────────── FOOTER ─────────────── -->
+  <footer class="relative z-10 text-center py-6 text-white/25 text-xs">
+    AI Resume Screening System · Powered by GPT-4o & n8n
+  </footer>
+
+  <script>
+  function resumeApp() {
+    return {
+      // State
+      currentStep: 1,
+      steps: ['Upload Resume', 'Your Details', 'Submit'],
+      submitted: false,
+      isSubmitting: false,
+      isDragging: false,
+      uploadedFile: null,
+      errorMsg: '',
+      result: null,
+      jobs: [],
+      selectedJob: null,
+      particles: [],
+      processingStep: 0,
+      processingProgress: 0,
+      processingSteps: [
+        'Uploading resume securely...',
+        'Extracting text from document...',
+        'AI parsing your profile...',
+        'Matching against job requirements...',
+        'Generating your score...',
+      ],
+      form: {
+        name: '', email: '', phone: '', location: '',
+        linkedin: '', position: '', coverLetter: '',
+      },
+
+      async init() {
+        this.generateParticles();
+        await this.loadJobs();
+      },
+
+      generateParticles() {
+        const colors = ['#6366f1', '#8b5cf6', '#a78bfa', '#c4b5fd', '#e879f9'];
+        this.particles = Array.from({ length: 20 }, (_, i) => ({
+          id: i,
+          x: Math.random() * 100,
+          size: Math.random() * 8 + 4,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          duration: Math.random() * 15 + 10,
+          delay: Math.random() * 10,
+        }));
+      },
+
+      async loadJobs() {
+        try {
+          const res = await fetch('/api/jobs');
+          const data = await res.json();
+          if (data.success) this.jobs = data.data;
+        } catch (e) {
+          console.log('Jobs not loaded, manual input available');
+        }
+      },
+
+      handleFileSelect(event) {
+        const file = event.target.files[0];
+        if (file) this.setFile(file);
+      },
+
+      handleFileDrop(event) {
+        this.isDragging = false;
+        const file = event.dataTransfer.files[0];
+        if (file) this.setFile(file);
+      },
+
+      setFile(file) {
+        const allowed = ['application/pdf', 'application/msword',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain'];
+        if (!allowed.includes(file.type) && !file.name.match(/\.(pdf|doc|docx|txt)$/i)) {
+          this.errorMsg = 'Please upload a PDF, DOC, DOCX, or TXT file.';
+          return;
+        }
+        if (file.size > 10 * 1024 * 1024) {
+          this.errorMsg = 'File size must be under 10 MB.';
+          return;
+        }
+        this.uploadedFile = file;
+        this.errorMsg = '';
+      },
+
+      removeFile() {
+        this.uploadedFile = null;
+        this.$refs.fileInput.value = '';
+      },
+
+      formatFileSize(bytes) {
+        if (!bytes) return '';
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+      },
+
+      nextStep() {
+        if (this.currentStep === 1 && !this.uploadedFile) {
+          this.errorMsg = 'Please upload your resume first.';
+          return;
+        }
+        if (this.currentStep === 2 && (!this.form.name || !this.form.email)) {
+          this.errorMsg = 'Name and email are required.';
+          return;
+        }
+        this.errorMsg = '';
+        this.currentStep = Math.min(this.currentStep + 1, 3);
+      },
+
+      async animateProcessing() {
+        const steps = this.processingSteps.length;
+        for (let i = 0; i < steps; i++) {
+          this.processingStep = i;
+          this.processingProgress = ((i + 1) / steps) * 90;
+          await new Promise(r => setTimeout(r, 800 + Math.random() * 600));
+        }
+      },
+
+      async submitApplication() {
+        if (!this.uploadedFile || !this.form.name || !this.form.email) return;
+
+        this.isSubmitting = true;
+        this.errorMsg = '';
+        this.processingStep = 0;
+        this.processingProgress = 5;
+
+        const progressAnimation = this.animateProcessing();
+
+        try {
+          const formData = new FormData();
+          formData.append('resume', this.uploadedFile);
+          formData.append('name', this.form.name.trim());
+          formData.append('email', this.form.email.trim());
+          formData.append('phone', this.form.phone.trim());
+          formData.append('location', this.form.location.trim());
+          if (this.selectedJob) {
+            formData.append('job_id', this.selectedJob.id);
+            formData.append('position', this.selectedJob.title);
+          } else {
+            formData.append('position', this.form.position.trim());
+          }
+          if (this.form.coverLetter) {
+            formData.append('cover_letter', this.form.coverLetter);
+          }
+
+          const response = await fetch('/api/submit', {
+            method: 'POST',
+            body: formData,
+          });
+
+          await progressAnimation;
+
+          const data = await response.json();
+
+          if (!response.ok || !data.success) {
+            throw new Error(data.error || 'Submission failed. Please try again.');
+          }
+
+          this.processingProgress = 100;
+          this.result = data.data;
+
+          await new Promise(r => setTimeout(r, 400));
+          this.submitted = true;
+
+        } catch (err) {
+          this.errorMsg = err.message || 'An unexpected error occurred. Please try again.';
+        } finally {
+          this.isSubmitting = false;
+        }
+      },
+
+      resetForm() {
+        this.submitted = false;
+        this.currentStep = 1;
+        this.uploadedFile = null;
+        this.selectedJob = null;
+        this.result = null;
+        this.errorMsg = '';
+        this.processingStep = 0;
+        this.processingProgress = 0;
+        this.form = { name: '', email: '', phone: '', location: '', linkedin: '', position: '', coverLetter: '' };
+        this.$refs.fileInput.value = '';
+      },
+    };
+  }
+  </script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  # ─────────────────────────────────────────────
+  #  PostgreSQL Database
+  #  NOTE: Port 5433 used to avoid conflict with
+  #        any existing local PostgreSQL on 5432
+  # ─────────────────────────────────────────────
+  postgres:
+    image: postgres:15-alpine
+    container_name: resume_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-resume_screening}
+      POSTGRES_USER: ${POSTGRES_USER:-recruiter}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-securepass123}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/db/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+    ports:
+      - "5433:5432"   # exposed on 5433 to avoid local PG conflict
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-recruiter} -d ${POSTGRES_DB:-resume_screening}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─────────────────────────────────────────────
+  #  Backend API Server
+  #  (n8n & Redis reuse existing containers)
+  # ─────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: resume_backend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=${NODE_ENV:-production}
+      - PORT=3000
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-recruiter}:${POSTGRES_PASSWORD:-securepass123}@postgres:5432/${POSTGRES_DB:-resume_screening}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - N8N_WEBHOOK_URL=${N8N_WEBHOOK_URL:-http://localhost:5678/webhook/resume-screening}
+      - JWT_SECRET=${JWT_SECRET:-your-secret-key}
+      - SMTP_HOST=${SMTP_HOST}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER}
+      - SMTP_PASS=${SMTP_PASS}
+      - EMAIL_FROM=${EMAIL_FROM:-noreply@company.com}
+    volumes:
+      - ./backend/uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
